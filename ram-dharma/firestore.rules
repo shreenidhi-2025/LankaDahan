@@ -1,0 +1,32 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() { return request.auth != null; }
+    function isOwner(uid) { return request.auth.uid == uid; }
+    function isAdmin() {
+      return isSignedIn() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true;
+    }
+    function notBanned() {
+      return !get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('isBanned', false);
+    }
+    match /users/{uid} {
+      allow read: if isSignedIn();
+      allow create: if isOwner(uid) && isSignedIn();
+      allow update: if (isOwner(uid) && isSignedIn()) || isAdmin();
+      allow delete: if isAdmin();
+    }
+    match /scores/{scoreId} {
+      allow read: if true;
+      allow create: if isSignedIn() && notBanned() && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if isAdmin();
+    }
+    match /leaderboard/{period} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /admin/{document} {
+      allow read, write: if isAdmin();
+    }
+  }
+}

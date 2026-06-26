@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Ram: Dharma's Last Stand</title>
+
+  <!-- Google Font: Cinzel for all UI text -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&display=swap"
+    rel="stylesheet"
+  />
+
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- ════════════════════════════════════════════════
+       LOADING SCREEN — shown by default
+       ════════════════════════════════════════════════ -->
+  <div id="loadingScreen" class="screen">
+    <div class="loading-inner">
+      <div class="spinner-ring"></div>
+      <h1 class="loading-title">RAM</h1>
+      <p class="loading-subtitle">Dharma's Last Stand</p>
+      <p id="loadingStatus" class="loading-status">Invoking the divine astras…</p>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════
+       GAME CONTAINER — hidden by default
+       ════════════════════════════════════════════════ -->
+  <div id="gameContainer" class="screen" style="display: none;">
+    <canvas id="gameCanvas" width="800" height="600"></canvas>
+
+    <!-- Sound toggle -->
+    <button id="muteBtn" class="mute-btn" title="Toggle sound">🔊</button>
+
+    <!-- Mobile controls (shown only on touch devices) -->
+    <div id="mobileControls">
+      <div id="joystick"><div id="joyKnob"></div></div>
+      <div id="rightControls">
+        <div id="astraBtns"></div>
+        <button id="fireBtn">🏹</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════
+       Firebase SDK (v9 compat) — exact load order
+       ════════════════════════════════════════════════ -->
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+
+  <!-- App scripts -->
+  <script src="firebase.js"></script>
+  <!-- Game modules (load dependencies before engine) -->
+  <script src="game/projectiles.js"></script>
+  <script src="game/particles.js"></script>
+  <script src="game/sound.js"></script>
+  <script src="game/ram.js"></script>
+  <script src="game/hud.js"></script>
+  <!-- Enemies (base before subclasses) -->
+  <script src="game/enemies/base-enemy.js"></script>
+  <script src="game/enemies/viradha.js"></script>
+  <script src="game/enemies/maricha.js"></script>
+  <script src="game/enemies/tadaka.js"></script>
+  <script src="game/enemies/aksha-kumar.js"></script>
+  <script src="game/enemies/simhika.js"></script>
+  <script src="game/enemies/subahu.js"></script>
+  <script src="game/enemies/khara.js"></script>
+  <script src="game/enemies/dushana.js"></script>
+  <script src="game/enemies/kumbhakarna.js"></script>
+  <script src="game/enemies/indrajit.js"></script>
+  <script src="game/enemies/ravan.js"></script>
+  <!-- Systems that reference enemies -->
+  <script src="game/minions.js"></script>
+  <script src="game/scoring.js"></script>
+  <script src="game/levels.js"></script>
+  <script src="game/engine.js"></script>
+</body>
+</html>

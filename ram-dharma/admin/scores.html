@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin · Scores — Ram</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../style.css" />
+  <style>
+    body { overflow-y: auto; }
+    .wrap { max-width: 1100px; margin: 0 auto; padding: 28px 18px 80px; }
+    .bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
+    .bar h1 { font-size: 20px; color: var(--gold); letter-spacing: 3px; }
+    .nav a { color: var(--text-light); text-decoration: none; font-size: 12px; letter-spacing: 2px; margin-left: 16px; }
+    .nav a:hover { color: var(--gold); }
+    .controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; font-size: 12px; color: var(--text-light); }
+    input, select { padding: 8px 10px; background: rgba(0,0,0,0.5); border: 1px solid var(--border); color: var(--gold); border-radius: 4px; font-family: "Cinzel", serif; font-size: 12px; }
+    label { display: flex; flex-direction: column; gap: 4px; font-size: 10px; letter-spacing: 1px; }
+    .chk { flex-direction: row; align-items: center; gap: 6px; margin-top: 14px; }
+    .tbl-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 820px; }
+    th, td { padding: 9px 11px; text-align: left; border-bottom: 1px solid rgba(240,192,64,0.08); white-space: nowrap; }
+    th { color: var(--gold); font-size: 11px; letter-spacing: 1px; }
+    td { color: var(--text-light); }
+    .act button { padding: 5px 9px; font-size: 10px; margin-right: 4px; }
+    .pager { display: flex; gap: 12px; align-items: center; justify-content: center; margin-top: 16px; color: var(--text-light); font-size: 12px; }
+    .muted { color: rgba(200,169,110,0.5); font-style: italic; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="bar">
+      <h1>SCORE MANAGEMENT</h1>
+      <div class="nav">
+        <a href="dashboard.html">Dashboard</a>
+        <a href="players.html">Players</a>
+      </div>
+    </div>
+
+    <div class="controls">
+      <label>FROM<input type="date" id="from" /></label>
+      <label>TO<input type="date" id="to" /></label>
+      <label>MIN SCORE<input type="number" id="minScore" value="0" style="width:100px" /></label>
+      <label>LEVEL
+        <select id="level"><option value="0">Any</option>
+          <option>1</option><option>2</option><option>3</option><option>4</option><option>5</option>
+          <option>6</option><option>7</option><option>8</option><option>9</option><option>10</option>
+        </select>
+      </label>
+      <label class="chk"><input type="checkbox" id="completedOnly" /> Completed only</label>
+      <button class="sm" id="apply" style="margin-top:14px">Apply</button>
+    </div>
+
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Username</th><th>Score</th><th>Level</th><th>Lives</th><th>Done</th><th>Duration</th><th>Date</th><th>Actions</th></tr></thead>
+        <tbody id="rows"><tr><td colspan="9" class="muted">Loading…</td></tr></tbody>
+      </table>
+    </div>
+    <div class="pager">
+      <button class="sm" id="prev">‹ Prev</button>
+      <span id="pageInfo"></span>
+      <button class="sm" id="next">Next ›</button>
+    </div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+  <script src="../firebase.js"></script>
+  <script src="admin-common.js"></script>
+  <script>
+    const A = window.AdminCommon;
+    const RF = A.RF;
+    const PER_PAGE = 50;
+    const FETCH_LIMIT = 1000;
+
+    let all = [];
+    let page = 0;
+
+    A.guard(async () => {
+      await load();
+      wire();
+      rerender();
+    });
+
+    async function load() {
+      const snap = await RF.db.collection("scores").orderBy("timestamp", "desc").limit(FETCH_LIMIT).get();
+      all = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    }
+
+    function filtered() {
+      const from = document.getElementById("from").value;
+      const to = document.getElementById("to").value;
+      const minScore = Number(document.getElementById("minScore").value) || 0;
+      const level = Number(document.getElementById("level").value) || 0;
+      const completedOnly = document.getElementById("completedOnly").checked;
+      return all.filter((s) => {
+        if (from && (s.date || "") < from) return false;
+        if (to && (s.date || "") > to) return false;
+        if ((s.score || 0) < minScore) return false;
+        if (level && (s.levelReached || 0) !== level) return false;
+        if (completedOnly && !s.completed) return false;
+        return true;
+      });
+    }
+
+    function rerender() {
+      const list = filtered();
+      const pages = Math.max(1, Math.ceil(list.length / PER_PAGE));
+      if (page >= pages) page = pages - 1;
+      if (page < 0) page = 0;
+      const slice = list.slice(page * PER_PAGE, page * PER_PAGE + PER_PAGE);
+
+      document.getElementById("rows").innerHTML = slice.length
+        ? slice.map((s, i) => `<tr>
+            <td>${page * PER_PAGE + i + 1}</td>
+            <td>${A.esc(s.username || "—")}</td>
+            <td>${(s.score || 0).toLocaleString()}</td>
+            <td>${s.levelReached || 0}</td>
+            <td>${s.livesRemaining != null ? s.livesRemaining : "—"}</td>
+            <td>${s.completed ? "✓" : "✗"}</td>
+            <td>${A.fmtDur(s.duration)}</td>
+            <td>${A.esc(s.date || "")}</td>
+            <td class="act">
+              <button onclick="window.open('../profile/index.html?uid=${A.esc(s.uid)}','_blank')">Player</button>
+              <button onclick="del('${s.id}')">Delete</button>
+            </td>
+          </tr>`).join("")
+        : `<tr><td colspan="9" class="muted">No scores match.</td></tr>`;
+
+      document.getElementById("pageInfo").textContent = `Page ${page + 1} / ${pages} · ${list.length} scores`;
+    }
+
+    window.del = async function (id) {
+      if (!confirm("Delete this score permanently?")) return;
+      try {
+        await RF.db.collection("scores").doc(id).delete();
+        all = all.filter((s) => s.id !== id);
+        rerender();
+      } catch (e) { alert("Failed: " + (e.code || e.message)); }
+    };
+
+    function wire() {
+      document.getElementById("apply").addEventListener("click", () => { page = 0; rerender(); });
+      document.getElementById("prev").addEventListener("click", () => { page--; rerender(); });
+      document.getElementById("next").addEventListener("click", () => { page++; rerender(); });
+    }
+  </script>
+</body>
+</html>

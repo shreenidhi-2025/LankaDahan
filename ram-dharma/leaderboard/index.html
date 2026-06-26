@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Leaderboard — Ram: Dharma's Last Stand</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../style.css" />
+  <style>
+    body { overflow-y: auto; }
+    .wrap { max-width: 920px; margin: 0 auto; padding: 36px 18px 80px; }
+    .topnav { display: flex; gap: 24px; margin-bottom: 22px; }
+    a.nav { color: var(--text-light); text-decoration: none; font-size: 12px; letter-spacing: 2px; }
+    a.nav:hover { color: var(--gold); }
+
+    .title { text-align: center; font-size: 30px; font-weight: 900; color: var(--gold);
+      letter-spacing: 6px; text-shadow: 0 0 20px rgba(240,192,64,0.4); }
+    .subtitle { text-align: center; font-size: 12px; font-style: italic; color: var(--text-light); margin: 6px 0 26px; }
+
+    .tabs { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin-bottom: 22px; }
+    .tab {
+      padding: 10px 22px; font-family: "Cinzel", serif; letter-spacing: 2px; font-size: 13px;
+      color: var(--text-light); background: transparent; border: 1px solid var(--border);
+      border-radius: 4px; cursor: pointer; text-transform: uppercase; transition: all .2s;
+    }
+    .tab:hover { color: var(--gold); }
+    .tab.active { color: var(--dark-bg); background: var(--gold); border-color: var(--gold); font-weight: 700; }
+
+    .yourrank {
+      background: var(--panel-bg); border: 1px solid var(--border); border-radius: 8px;
+      padding: 14px 18px; margin-bottom: 18px; font-size: 14px; color: var(--text-light); text-align: center;
+    }
+    .yourrank b { color: var(--gold); }
+
+    .tbl-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--panel-bg); }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 560px; }
+    th, td { padding: 11px 14px; text-align: left; border-bottom: 1px solid rgba(240,192,64,0.08); white-space: nowrap; }
+    th { color: var(--gold); font-size: 11px; letter-spacing: 2px; }
+    td { color: var(--text-light); }
+    tr:last-child td { border-bottom: none; }
+    .rank-cell { font-weight: 700; width: 50px; }
+    .uname { color: #fff; }
+    .uname a { color: #fff; text-decoration: none; }
+    .uname a:hover { color: var(--gold); }
+    .me { background: rgba(240,192,64,0.07); }
+    .row-1 { background: rgba(240,192,64,0.14); }
+    .row-2 { background: rgba(200,200,210,0.10); }
+    .row-3 { background: rgba(205,127,50,0.12); }
+    .row-1 .rank-cell { color: #f0c040; }
+    .row-2 .rank-cell { color: #cfd2da; }
+    .row-3 .rank-cell { color: #cd9b5a; }
+
+    .av { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; vertical-align: middle; border: 1px solid var(--border); }
+    .av-fb { width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center;
+      justify-content: center; background: rgba(0,0,0,0.5); color: var(--gold); font-size: 13px; font-weight: 700;
+      vertical-align: middle; border: 1px solid var(--border); }
+
+    .empty, .loading { text-align: center; padding: 40px; color: rgba(200,169,110,0.5); font-style: italic; }
+
+    .toast {
+      position: fixed; right: 20px; bottom: 20px; background: rgba(10,5,2,0.95);
+      border: 1px solid var(--gold); color: var(--gold); padding: 12px 18px; border-radius: 6px;
+      font-size: 13px; letter-spacing: 1px; box-shadow: 0 0 20px rgba(240,192,64,0.3);
+      opacity: 0; transform: translateY(10px); transition: all .3s; pointer-events: none; z-index: 50;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topnav">
+      <a class="nav" href="../index.html">← BACK TO GAME</a>
+      <a class="nav" href="../profile/index.html">MY PROFILE</a>
+    </div>
+
+    <div class="title">LEADERBOARD</div>
+    <div class="subtitle">The mightiest slayers of Lanka's asuras</div>
+
+    <div class="tabs">
+      <button class="tab active" data-period="daily">Daily</button>
+      <button class="tab" data-period="weekly">Weekly</button>
+      <button class="tab" data-period="monthly">Monthly</button>
+      <button class="tab" data-period="yearly">Yearly</button>
+    </div>
+
+    <div id="yourRank" class="yourrank" style="display:none;"></div>
+
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr><th>#</th><th></th><th>PLAYER</th><th>SCORE</th><th>LEVEL</th><th>DATE</th></tr>
+        </thead>
+        <tbody id="rows">
+          <tr><td colspan="6" class="loading">Loading…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+  <script src="../firebase.js"></script>
+  <script>
+    const RF = window.RamFirebase;
+    const rowsEl = document.getElementById("rows");
+    const yourRankEl = document.getElementById("yourRank");
+    const toastEl = document.getElementById("toast");
+
+    let currentPeriod = "daily";
+    let unsub = null;
+    let myUid = null;
+    let initialLoad = true;
+    let toastTimer = null;
+
+    // simple 30s cache per period
+    const cache = {}; // period -> { data, ts }
+
+    const PERIOD = {
+      daily:   { field: "date",  value: () => RF.getDateStr() },
+      weekly:  { field: "week",  value: () => RF.getWeekStr() },
+      monthly: { field: "month", value: () => RF.getMonthStr() },
+      yearly:  { field: "year",  value: () => RF.getYearStr() },
+    };
+
+    function esc(s) {
+      return String(s == null ? "" : s).replace(/[&<>"']/g, (c) =>
+        ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+    function avatar(e) {
+      if (e.photoURL) return `<img class="av" src="${esc(e.photoURL)}" referrerpolicy="no-referrer" alt="" />`;
+      const init = (e.username || "?").charAt(0).toUpperCase();
+      return `<span class="av-fb">${esc(init)}</span>`;
+    }
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove("show"), 3000);
+    }
+
+    function render(data) {
+      // data = array of score docs (full period set), unsorted
+      const sorted = data.slice().sort((a, b) => (b.score || 0) - (a.score || 0));
+      const top = sorted.slice(0, 100);
+
+      if (!top.length) {
+        rowsEl.innerHTML =
+          `<tr><td colspan="6" class="empty">No scores yet this ${currentPeriod.replace("ly","")} — be the first!</td></tr>`;
+      } else {
+        rowsEl.innerHTML = top
+          .map((e, i) => {
+            const rank = i + 1;
+            const rowCls =
+              (rank <= 3 ? "row-" + rank + " " : "") + (e.uid === myUid ? "me" : "");
+            const link = e.uid ? `<a href="../profile/index.html?uid=${esc(e.uid)}">${esc(e.username || "—")}</a>` : esc(e.username || "—");
+            return `<tr class="${rowCls}">
+                <td class="rank-cell">${rank <= 3 ? ["🥇","🥈","🥉"][rank-1] : "#" + rank}</td>
+                <td>${avatar(e)}</td>
+                <td class="uname">${link}</td>
+                <td>${(e.score || 0).toLocaleString()}</td>
+                <td>${e.levelReached || 0}</td>
+                <td>${esc(e.date || "")}</td>
+              </tr>`;
+          })
+          .join("");
+      }
+
+      // player rank (works even if outside top 100)
+      if (myUid) {
+        const mine = sorted.filter((e) => e.uid === myUid);
+        if (mine.length) {
+          const myBest = mine[0].score || 0;
+          const rank = sorted.filter((e) => (e.score || 0) > myBest).length + 1;
+          const behind = sorted.length >= 100 ? (sorted[99].score || 0) : null;
+          let line = `You are ranked <b>#${rank}</b> this ${currentPeriod.replace("ly","")} with <b>${myBest.toLocaleString()}</b> points`;
+          if (rank > 100 && behind != null) {
+            line += ` — <b>${(behind - myBest).toLocaleString()}</b> points behind #100`;
+          }
+          yourRankEl.innerHTML = line;
+          yourRankEl.style.display = "block";
+        } else {
+          yourRankEl.innerHTML = `You have no score this ${currentPeriod.replace("ly","")} yet — play a game!`;
+          yourRankEl.style.display = "block";
+        }
+      } else {
+        yourRankEl.style.display = "none";
+      }
+    }
+
+    function listen(period) {
+      if (unsub) { unsub(); unsub = null; }
+      currentPeriod = period;
+      initialLoad = true;
+
+      // show cache instantly if fresh (<30s)
+      const c = cache[period];
+      if (c && Date.now() - c.ts < 30000) {
+        render(c.data);
+      } else {
+        rowsEl.innerHTML = `<tr><td colspan="6" class="loading">Loading…</td></tr>`;
+      }
+
+      const p = PERIOD[period];
+      const query = RF.db.collection("scores").where(p.field, "==", p.value());
+
+      unsub = query.onSnapshot(
+        (snap) => {
+          const data = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          cache[period] = { data, ts: Date.now() };
+
+          // toast for genuinely new entries (after first load)
+          if (!initialLoad) {
+            snap.docChanges().forEach((ch) => {
+              if (ch.type === "added") {
+                const e = ch.doc.data();
+                if (e.uid !== myUid) {
+                  showToast(`⚡ ${e.username || "Someone"} just scored ${(e.score || 0).toLocaleString()}!`);
+                }
+              }
+            });
+          }
+          initialLoad = false;
+          render(data);
+        },
+        (err) => {
+          console.error("leaderboard listen error:", err);
+          rowsEl.innerHTML = `<tr><td colspan="6" class="empty">Could not load leaderboard: ${esc(err.code || err.message)}</td></tr>`;
+        }
+      );
+    }
+
+    // tab wiring
+    document.querySelectorAll(".tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        listen(btn.dataset.period);
+      });
+    });
+
+    // resolve current user (for "your rank"), then start
+    RF.auth.onAuthStateChanged((user) => {
+      myUid = user ? user.uid : null;
+      listen(currentPeriod);
+    });
+  </script>
+</body>
+</html>

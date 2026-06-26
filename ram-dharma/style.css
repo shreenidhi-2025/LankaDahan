@@ -1,0 +1,247 @@
+/* ════════════════════════════════════════════════════════════
+   style.css — Ram: Dharma's Last Stand
+   ════════════════════════════════════════════════════════════ */
+
+:root {
+  --gold: #f0c040;
+  --dark-gold: #c8860a;
+  --blood-red: #8b0000;
+  --vishnu-blue: #1a4a6b;
+  --dark-bg: #0a0005;
+  --text-light: rgba(200, 169, 110, 0.8);
+  --panel-bg: rgba(0, 0, 0, 0.7);
+  --border: rgba(240, 192, 64, 0.2);
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  background: var(--dark-bg);
+  color: var(--text-light);
+  font-family: "Cinzel", serif;
+  overflow: hidden;
+}
+
+/* ════════════════════════════════════════════════
+   SCREENS — full-viewport centered layers
+   ════════════════════════════════════════════════ */
+.screen {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--dark-bg);
+}
+
+/* ════════════════════════════════════════════════
+   BUTTONS
+   ════════════════════════════════════════════════ */
+button,
+.btn {
+  font-family: "Cinzel", serif;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--gold);
+  background: transparent;
+  border: 2px solid var(--gold);
+  padding: 14px 32px;
+  font-size: 15px;
+  cursor: pointer;
+  border-radius: 4px;
+  transition: box-shadow 0.25s ease, background 0.25s ease, color 0.25s ease;
+}
+
+button:hover,
+.btn:hover {
+  background: rgba(240, 192, 64, 0.08);
+  box-shadow: 0 0 18px rgba(240, 192, 64, 0.6);
+  color: #fff;
+}
+
+button:disabled,
+.btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+/* ════════════════════════════════════════════════
+   CANVAS
+   ════════════════════════════════════════════════ */
+#gameCanvas {
+  display: block;
+  margin: auto;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  background: #000;
+  border: 1px solid var(--border);
+  box-shadow: 0 0 40px rgba(0, 0, 0, 0.8);
+  max-width: 100vw;
+  max-height: 100vh;
+}
+
+/* ════════════════════════════════════════════════
+   LOADING SCREEN
+   ════════════════════════════════════════════════ */
+.loading-inner {
+  text-align: center;
+}
+
+.spinner-ring {
+  width: 80px;
+  height: 80px;
+  margin: 0 auto 28px;
+  border: 4px solid var(--border);
+  border-top-color: var(--gold);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  box-shadow: 0 0 24px rgba(240, 192, 64, 0.4);
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.loading-title {
+  font-size: 64px;
+  font-weight: 900;
+  color: var(--gold);
+  letter-spacing: 12px;
+  text-shadow: 0 0 24px rgba(240, 192, 64, 0.6);
+}
+
+.loading-subtitle {
+  font-size: 20px;
+  letter-spacing: 6px;
+  color: var(--text-light);
+  margin-top: 4px;
+  text-transform: uppercase;
+}
+
+.loading-status {
+  margin-top: 24px;
+  font-size: 13px;
+  letter-spacing: 2px;
+  font-style: italic;
+  color: rgba(200, 169, 110, 0.5);
+}
+
+/* ════════════════════════════════════════════════
+   PANELS (shared utility for other pages)
+   ════════════════════════════════════════════════ */
+.panel {
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 24px;
+}
+
+/* Utility text colors */
+.gold {
+  color: var(--gold);
+}
+.danger {
+  color: var(--blood-red);
+}
+
+/* ════════════════════════════════════════════════
+   SOUND TOGGLE
+   ════════════════════════════════════════════════ */
+.mute-btn {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  font-size: 18px;
+  letter-spacing: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.5);
+  border: 1px solid var(--border);
+  z-index: 30;
+}
+.mute-btn:hover {
+  box-shadow: 0 0 12px rgba(240, 192, 64, 0.5);
+}
+
+/* ════════════════════════════════════════════════
+   MOBILE CONTROLS (hidden until enabled by engine)
+   ════════════════════════════════════════════════ */
+#mobileControls {
+  display: none;
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 25;
+}
+#joystick {
+  position: absolute;
+  left: 24px;
+  bottom: 28px;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.35);
+  border: 2px solid var(--border);
+  pointer-events: auto;
+  touch-action: none;
+}
+#joyKnob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 48px;
+  height: 48px;
+  margin: -24px 0 0 -24px;
+  border-radius: 50%;
+  background: rgba(240, 192, 64, 0.5);
+  border: 1px solid var(--gold);
+}
+#rightControls {
+  position: absolute;
+  right: 24px;
+  bottom: 28px;
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  pointer-events: auto;
+}
+#astraBtns {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.astra-btn {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  font-size: 20px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.5);
+  border: 1px solid var(--border);
+}
+.astra-btn.sel {
+  border-color: var(--gold);
+  box-shadow: 0 0 10px rgba(240, 192, 64, 0.6);
+}
+#fireBtn {
+  width: 84px;
+  height: 84px;
+  padding: 0;
+  font-size: 32px;
+  border-radius: 50%;
+  background: rgba(139, 0, 0, 0.45);
+  border: 2px solid var(--gold);
+  touch-action: none;
+}

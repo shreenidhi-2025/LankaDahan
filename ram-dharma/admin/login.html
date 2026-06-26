@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Login — Ram: Dharma's Last Stand</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../style.css" />
+  <style>
+    .card { max-width: 400px; width: 100%; padding: 40px 32px; text-align: center; }
+    .card h1 { font-size: 22px; color: var(--gold); letter-spacing: 4px; margin-bottom: 4px; }
+    .card p { font-size: 12px; color: var(--text-light); margin-bottom: 28px; font-style: italic; }
+    .field { margin-bottom: 16px; text-align: left; }
+    .field label { display: block; font-size: 11px; letter-spacing: 2px; color: var(--text-light); margin-bottom: 6px; }
+    .field input {
+      width: 100%; padding: 12px 14px; font-family: "Cinzel", serif; font-size: 15px;
+      background: rgba(0,0,0,0.5); border: 1px solid var(--border); color: var(--gold);
+      border-radius: 4px; outline: none;
+    }
+    .field input:focus { border-color: var(--gold); }
+    .err { color: #ff6a6a; font-size: 12px; min-height: 18px; margin-top: 12px; }
+    button { width: 100%; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="screen">
+    <div class="panel card">
+      <h1>ADMIN</h1>
+      <p>Dharma's gatekeepers only</p>
+      <div class="field">
+        <label>EMAIL</label>
+        <input id="email" type="email" autocomplete="username" />
+      </div>
+      <div class="field">
+        <label>PASSWORD</label>
+        <input id="password" type="password" autocomplete="current-password" />
+      </div>
+      <button id="loginBtn">Sign In</button>
+      <div id="err" class="err"></div>
+    </div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+  <script src="../firebase.js"></script>
+  <script>
+    const RF = window.RamFirebase;
+    const errEl = document.getElementById("err");
+
+    async function verifyAndRoute(user) {
+      const profile = await RF.getUserProfile(user.uid);
+      if (profile && profile.isAdmin === true) {
+        window.location.href = "dashboard.html";
+      } else {
+        errEl.textContent = "This account is not an admin.";
+        await RF.auth.signOut();
+      }
+    }
+
+    // already-admin session → straight to dashboard
+    RF.auth.onAuthStateChanged(async (user) => {
+      if (user) {
+        const profile = await RF.getUserProfile(user.uid);
+        if (profile && profile.isAdmin === true) window.location.href = "dashboard.html";
+      }
+    });
+
+    document.getElementById("loginBtn").addEventListener("click", async () => {
+      errEl.textContent = "";
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
+      if (!email || !password) { errEl.textContent = "Enter email and password."; return; }
+      try {
+        const cred = await RF.auth.signInWithEmailAndPassword(email, password);
+        await verifyAndRoute(cred.user);
+      } catch (e) {
+        errEl.textContent = e.code ? e.code.replace("auth/", "") : e.message;
+      }
+    });
+
+    document.getElementById("password").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") document.getElementById("loginBtn").click();
+    });
+  </script>
+</body>
+</html>

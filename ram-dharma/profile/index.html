@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Profile — Ram: Dharma's Last Stand</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../style.css" />
+  <style>
+    body { overflow-y: auto; }
+    .wrap {
+      max-width: 880px; margin: 0 auto; padding: 40px 20px 80px;
+    }
+    a.nav { color: var(--text-light); text-decoration: none; font-size: 12px; letter-spacing: 2px; }
+    a.nav:hover { color: var(--gold); }
+    .topnav { display: flex; gap: 24px; margin-bottom: 30px; }
+
+    .header { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+    .avatar {
+      width: 80px; height: 80px; border-radius: 50%; border: 2px solid var(--gold);
+      object-fit: cover; background: #1a1a2a;
+    }
+    .avatar-fallback {
+      width: 80px; height: 80px; border-radius: 50%; border: 2px solid var(--gold);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 34px; font-weight: 900; color: var(--gold); background: rgba(0,0,0,0.5);
+    }
+    .h-name { font-size: 28px; font-weight: 700; color: #fff; }
+    .h-user { font-size: 15px; color: var(--gold); margin-top: 2px; }
+    .h-meta { font-size: 12px; color: var(--text-light); margin-top: 6px; }
+
+    h2.section {
+      font-size: 14px; letter-spacing: 4px; color: var(--gold);
+      margin: 40px 0 16px; border-bottom: 1px solid var(--border); padding-bottom: 8px;
+    }
+
+    .badges { display: flex; flex-wrap: wrap; gap: 14px; }
+    .badge {
+      width: 120px; padding: 14px 10px; text-align: center; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--panel-bg);
+    }
+    .badge .icon { font-size: 30px; filter: grayscale(1); opacity: 0.35; }
+    .badge .bname { font-size: 11px; margin-top: 8px; letter-spacing: 1px; color: var(--text-light); }
+    .badge .bdesc { font-size: 9px; margin-top: 4px; color: rgba(200,169,110,0.4); line-height: 1.3; }
+    .badge.earned { border-color: var(--gold); box-shadow: 0 0 12px rgba(240,192,64,0.15); }
+    .badge.earned .icon { filter: none; opacity: 1; }
+    .badge.earned .bname { color: var(--gold); }
+    .badge.locked .icon::after { content: " 🔒"; font-size: 12px; }
+
+    .badge.earned.monthly_legend { animation: glowPulse 1.8s ease-in-out infinite; }
+    @keyframes glowPulse {
+      0%,100% { box-shadow: 0 0 10px rgba(240,192,64,0.3); }
+      50% { box-shadow: 0 0 26px rgba(240,192,64,0.85); }
+    }
+    .badge.earned.dharma_champion .bname,
+    .badge.earned.dharma_champion .icon {
+      background: linear-gradient(90deg,#ff5a5a,#f0c040,#5ad1a0,#6aa0ff,#c86aff);
+      -webkit-background-clip: text; background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: shimmer 3s linear infinite; background-size: 200% auto;
+    }
+    @keyframes shimmer { to { background-position: 200% center; } }
+
+    .stats { display: grid; grid-template-columns: repeat(4,1fr); gap: 14px; }
+    .stat { padding: 18px; text-align: center; border-radius: 8px; border: 1px solid var(--border); background: var(--panel-bg); }
+    .stat .v { font-size: 24px; font-weight: 700; color: var(--gold); }
+    .stat .l { font-size: 10px; letter-spacing: 2px; color: var(--text-light); margin-top: 6px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid rgba(240,192,64,0.1); }
+    th { color: var(--gold); font-size: 11px; letter-spacing: 2px; }
+    td { color: var(--text-light); }
+    .tbl-wrap { overflow-x: auto; }
+    .muted { color: rgba(200,169,110,0.5); font-style: italic; }
+    @media (max-width: 640px) { .stats { grid-template-columns: repeat(2,1fr); } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topnav">
+      <a class="nav" href="../index.html">← BACK TO GAME</a>
+      <a class="nav" href="../leaderboard/index.html">LEADERBOARD</a>
+    </div>
+
+    <div id="content"><p class="muted">Loading profile…</p></div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+  <script src="../firebase.js"></script>
+  <script src="../badges.js"></script>
+  <script>
+    const RF = window.RamFirebase;
+    const content = document.getElementById("content");
+
+    function getParam(name) {
+      return new URLSearchParams(window.location.search).get(name);
+    }
+    function esc(s) {
+      return String(s == null ? "" : s).replace(/[&<>"']/g, (c) =>
+        ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])
+      );
+    }
+    function fmtDate(ts) {
+      if (!ts) return "—";
+      const d = ts.toDate ? ts.toDate() : new Date(ts);
+      return d.toLocaleDateString(undefined, { year: "numeric", month: "short" });
+    }
+    function fmtDay(s) {
+      return s || "—";
+    }
+    function fmtDur(sec) {
+      sec = Number(sec) || 0;
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return m + "m " + String(s).padStart(2, "0") + "s";
+    }
+
+    async function load() {
+      let uid = getParam("uid");
+      // default to the signed-in user if no uid given
+      if (!uid) {
+        await new Promise((res) => {
+          const unsub = RF.auth.onAuthStateChanged((u) => { unsub(); res(); });
+        });
+        const me = RF.getCurrentUser();
+        if (me) uid = me.uid;
+      }
+      if (!uid) {
+        content.innerHTML = '<p class="muted">No user specified. Add ?uid=… to the URL.</p>';
+        return;
+      }
+
+      const profile = await RF.getUserProfile(uid);
+      if (!profile) {
+        content.innerHTML = '<p class="muted">Profile not found.</p>';
+        return;
+      }
+
+      // scores for this user (equality-only query → no composite index needed)
+      let scores = [];
+      try {
+        const snap = await RF.db.collection("scores").where("uid", "==", uid).get();
+        scores = snap.docs.map((d) => d.data());
+        scores.sort((a, b) => {
+          const ta = a.timestamp && a.timestamp.toMillis ? a.timestamp.toMillis() : 0;
+          const tb = b.timestamp && b.timestamp.toMillis ? b.timestamp.toMillis() : 0;
+          return tb - ta;
+        });
+      } catch (e) {
+        console.warn("scores load failed", e);
+      }
+      const last10 = scores.slice(0, 10);
+
+      // global all-time rank by best score
+      let rank = "—";
+      try {
+        const best = profile.bestScore || 0;
+        const higher = await RF.db.collection("scores").where("score", ">", best).get();
+        rank = "#" + (higher.size + 1);
+      } catch (e) {
+        /* ignore */
+      }
+
+      const avg10 = last10.length
+        ? Math.round(last10.reduce((s, x) => s + (x.score || 0), 0) / last10.length)
+        : 0;
+
+      const initial = (profile.username || profile.displayName || "?").charAt(0).toUpperCase();
+      const avatarHtml = profile.photoURL
+        ? `<img class="avatar" src="${esc(profile.photoURL)}" alt="" referrerpolicy="no-referrer" />`
+        : `<div class="avatar-fallback">${esc(initial)}</div>`;
+
+      const earned = new Set(profile.badges || []);
+      const badgesHtml = (window.BADGE_ORDER || Object.keys(BADGES))
+        .map((id) => {
+          const b = BADGES[id];
+          const has = earned.has(id);
+          return `<div class="badge ${has ? "earned " + id : "locked"}">
+              <div class="icon">${b.icon}</div>
+              <div class="bname">${esc(b.name)}</div>
+              <div class="bdesc">${esc(b.desc)}</div>
+            </div>`;
+        })
+        .join("");
+
+      const rowsHtml = last10.length
+        ? last10
+            .map(
+              (s) => `<tr>
+                <td>${esc(fmtDay(s.date))}</td>
+                <td>${(s.score || 0).toLocaleString()}</td>
+                <td>${s.levelReached || 0}</td>
+                <td>${s.livesRemaining != null ? s.livesRemaining : "—"}</td>
+                <td>${fmtDur(s.duration)}</td>
+                <td>${s.completed ? "✓" : "✗"}</td>
+              </tr>`
+            )
+            .join("")
+        : `<tr><td colspan="6" class="muted">No games played yet.</td></tr>`;
+
+      content.innerHTML = `
+        <div class="header">
+          ${avatarHtml}
+          <div>
+            <div class="h-name">${esc(profile.displayName || "Warrior")}</div>
+            <div class="h-user">@${esc(profile.username || "unknown")}</div>
+            <div class="h-meta">Member since ${fmtDate(profile.createdAt)} · Global Rank ${rank}</div>
+          </div>
+        </div>
+
+        <h2 class="section">BADGES</h2>
+        <div class="badges">${badgesHtml}</div>
+
+        <h2 class="section">STATS</h2>
+        <div class="stats">
+          <div class="stat"><div class="v">${profile.totalGames || 0}</div><div class="l">TOTAL GAMES</div></div>
+          <div class="stat"><div class="v">${(profile.bestScore || 0).toLocaleString()}</div><div class="l">BEST SCORE</div></div>
+          <div class="stat"><div class="v">${profile.bestLevel || 0}</div><div class="l">BEST LEVEL</div></div>
+          <div class="stat"><div class="v">${avg10.toLocaleString()}</div><div class="l">AVG (LAST 10)</div></div>
+        </div>
+
+        <h2 class="section">SCORE HISTORY</h2>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>DATE</th><th>SCORE</th><th>LEVEL</th><th>LIVES</th><th>TIME</th><th>DONE</th></tr></thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    load().catch((e) => {
+      console.error(e);
+      content.innerHTML = '<p class="muted">Error loading profile.</p>';
+    });
+  </script>
+</body>
+</html>

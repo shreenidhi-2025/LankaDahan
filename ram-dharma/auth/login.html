@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign In — Ram: Dharma's Last Stand</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../style.css" />
+  <style>
+    .login-card {
+      text-align: center;
+      max-width: 440px;
+      padding: 40px 32px;
+    }
+    .login-title {
+      font-size: 38px;
+      font-weight: 900;
+      color: var(--gold);
+      letter-spacing: 6px;
+      line-height: 1.2;
+      text-shadow: 0 0 24px rgba(240, 192, 64, 0.5);
+    }
+    .login-sub {
+      margin: 14px 0 36px;
+      font-style: italic;
+      font-size: 14px;
+      color: var(--text-light);
+      letter-spacing: 1px;
+    }
+    .login-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .google-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+    }
+    .g-icon {
+      width: 18px; height: 18px; display: inline-block;
+      background: #fff; border-radius: 2px; color: #4285f4;
+      font-weight: 900; font-family: Arial, sans-serif; line-height: 18px;
+      font-size: 13px; letter-spacing: 0;
+    }
+    .guest-btn { opacity: 0.85; }
+    .login-note {
+      margin-top: 26px; font-size: 11px; letter-spacing: 1px;
+      color: rgba(200,169,110,0.45);
+    }
+    .err { color: #ff6a6a; font-size: 12px; margin-top: 16px; min-height: 16px; }
+  </style>
+</head>
+<body>
+  <div class="screen">
+    <div class="panel login-card">
+      <div class="login-title">RAM<br />DHARMA'S<br />LAST STAND</div>
+      <div class="login-sub">"The bow of righteousness is drawn. Lanka burns."</div>
+
+      <div class="login-actions">
+        <button id="googleBtn" class="google-btn">
+          <span class="g-icon">G</span> Sign in with Google
+        </button>
+        <button id="guestBtn" class="guest-btn">Play as Guest</button>
+      </div>
+
+      <div id="err" class="err"></div>
+      <div class="login-note">Guest scores are not saved to the leaderboard.</div>
+    </div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+  <script src="../firebase.js"></script>
+  <script>
+    const RF = window.RamFirebase;
+    const errEl = document.getElementById("err");
+
+    function routeAfterAuth(user) {
+      return RF.getUserProfile(user.uid).then((profile) => {
+        if (!profile || !profile.username) {
+          window.location.href = "username.html";
+        } else {
+          window.location.href = "../index.html";
+        }
+      });
+    }
+
+    // Already signed in with a username? Skip straight to the game.
+    RF.auth.onAuthStateChanged(async (user) => {
+      if (user) {
+        const profile = await RF.getUserProfile(user.uid);
+        if (profile && profile.username) {
+          window.location.href = "../index.html";
+        }
+      }
+    });
+
+    document.getElementById("googleBtn").addEventListener("click", async () => {
+      errEl.textContent = "";
+      try {
+        const user = await RF.signInWithGoogle();
+        await routeAfterAuth(user);
+      } catch (e) {
+        console.error(e);
+        errEl.textContent = "Sign-in failed: " + (e.code || e.message);
+      }
+    });
+
+    document.getElementById("guestBtn").addEventListener("click", () => {
+      sessionStorage.setItem("ramGuest", "1");
+      window.location.href = "../index.html";
+    });
+  </script>
+</body>
+</html>

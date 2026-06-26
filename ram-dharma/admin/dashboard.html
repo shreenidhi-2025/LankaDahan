@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Dashboard — Ram</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../style.css" />
+  <style>
+    body { overflow-y: auto; }
+    .wrap { max-width: 1000px; margin: 0 auto; padding: 28px 18px 80px; }
+    .bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; }
+    .bar h1 { font-size: 22px; color: var(--gold); letter-spacing: 4px; }
+    .nav a { color: var(--text-light); text-decoration: none; font-size: 12px; letter-spacing: 2px; margin-left: 18px; }
+    .nav a:hover { color: var(--gold); }
+    .cards { display: grid; grid-template-columns: repeat(4,1fr); gap: 14px; margin-bottom: 28px; }
+    .card { background: var(--panel-bg); border: 1px solid var(--border); border-radius: 8px; padding: 18px; text-align: center; }
+    .card .v { font-size: 26px; font-weight: 700; color: var(--gold); }
+    .card .l { font-size: 10px; letter-spacing: 2px; color: var(--text-light); margin-top: 6px; }
+    h2 { font-size: 13px; letter-spacing: 3px; color: var(--gold); border-bottom: 1px solid var(--border); padding-bottom: 8px; margin: 28px 0 14px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 9px 12px; text-align: left; border-bottom: 1px solid rgba(240,192,64,0.08); }
+    th { color: var(--gold); font-size: 11px; letter-spacing: 1px; }
+    td { color: var(--text-light); }
+    .panel-box { background: var(--panel-bg); border: 1px solid var(--border); border-radius: 8px; padding: 18px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+    input[type=text] { padding: 10px 12px; background: rgba(0,0,0,0.5); border: 1px solid var(--border); color: var(--gold); border-radius: 4px; font-family: "Cinzel", serif; }
+    button.sm { padding: 9px 16px; font-size: 12px; }
+    .feed-item { padding: 8px 0; border-bottom: 1px solid rgba(240,192,64,0.06); font-size: 13px; color: var(--text-light); }
+    .feed-item b { color: var(--gold); }
+    .muted { color: rgba(200,169,110,0.5); font-style: italic; }
+    .ok { color: #5ad15a; font-size: 12px; }
+    @media (max-width: 720px) { .cards { grid-template-columns: repeat(2,1fr); } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="bar">
+      <h1>ADMIN DASHBOARD</h1>
+      <div class="nav">
+        <a href="players.html">Players</a>
+        <a href="scores.html">Scores</a>
+        <a href="../leaderboard/index.html">Leaderboard</a>
+        <a href="#" id="signout">Sign Out</a>
+      </div>
+    </div>
+
+    <div class="cards">
+      <div class="card"><div class="v" id="cUsers">…</div><div class="l">TOTAL PLAYERS</div></div>
+      <div class="card"><div class="v" id="cToday">…</div><div class="l">GAMES TODAY</div></div>
+      <div class="card"><div class="v" id="cWeek">…</div><div class="l">GAMES THIS WEEK</div></div>
+      <div class="card"><div class="v" id="cActive">…</div><div class="l">ACTIVE (10 MIN)</div></div>
+    </div>
+
+    <h2>TODAY'S TOP 5</h2>
+    <div class="panel-box">
+      <table><thead><tr><th>#</th><th>Player</th><th>Score</th><th>Level</th><th>When</th></tr></thead>
+        <tbody id="top5"><tr><td colspan="5" class="muted">Loading…</td></tr></tbody></table>
+    </div>
+
+    <h2>MONTHLY WINNER</h2>
+    <div class="panel-box">
+      <div id="monthlyInfo" class="muted">Loading…</div>
+      <div class="row">
+        <button class="sm" id="awardMonthly">Award Monthly Legend Badge</button>
+        <span id="awardStatus" class="ok"></span>
+      </div>
+      <div class="row">
+        <input type="text" id="overrideUser" placeholder="username" />
+        <button class="sm" id="awardOverride">Award to This Username</button>
+        <span id="overrideStatus" class="ok"></span>
+      </div>
+    </div>
+
+    <h2>LIVE ACTIVITY</h2>
+    <div class="panel-box" id="feed"><div class="muted">Loading…</div></div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+  <script src="../firebase.js"></script>
+  <script src="../badges.js"></script>
+  <script src="admin-common.js"></script>
+  <script>
+    const A = window.AdminCommon;
+    const RF = A.RF;
+    let monthlyWinner = null;
+
+    A.guard(async (user, profile) => {
+      document.getElementById("signout").addEventListener("click", (e) => {
+        e.preventDefault();
+        RF.auth.signOut().then(() => (window.location.href = "login.html"));
+      });
+
+      loadStats();
+      loadMonthly();
+      liveFeed();
+    });
+
+    async function loadStats() {
+      try {
+        const usersSnap = await RF.db.collection("users").get();
+        document.getElementById("cUsers").textContent = usersSnap.size;
+
+        const today = RF.getDateStr();
+        const todaySnap = await RF.db.collection("scores").where("date", "==", today).get();
+        const todayDocs = todaySnap.docs.map((d) => d.data());
+        document.getElementById("cToday").textContent = todayDocs.length;
+
+        const weekSnap = await RF.db.collection("scores").where("week", "==", RF.getWeekStr()).get();
+        document.getElementById("cWeek").textContent = weekSnap.size;
+
+        // active in last 10 min (distinct uids)
+        const cutoff = Date.now() - 10 * 60 * 1000;
+        const activeUids = new Set();
+        todayDocs.forEach((d) => {
+          if (d.timestamp && d.timestamp.toMillis && d.timestamp.toMillis() >= cutoff) activeUids.add(d.uid);
+        });
+        document.getElementById("cActive").textContent = activeUids.size;
+
+        // today top 5
+        const top5 = todayDocs.sort((a, b) => (b.score || 0) - (a.score || 0)).slice(0, 5);
+        document.getElementById("top5").innerHTML = top5.length
+          ? top5.map((d, i) => `<tr><td>${i + 1}</td><td>${A.esc(d.username)}</td>
+              <td>${(d.score || 0).toLocaleString()}</td><td>${d.levelReached || 0}</td>
+              <td>${A.fmtAgo(d.timestamp)}</td></tr>`).join("")
+          : `<tr><td colspan="5" class="muted">No games today.</td></tr>`;
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    async function loadMonthly() {
+      try {
+        const month = RF.getMonthStr();
+        const snap = await RF.db.collection("scores").where("month", "==", month).get();
+        const docs = snap.docs.map((d) => d.data()).sort((a, b) => (b.score || 0) - (a.score || 0));
+        if (docs.length) {
+          monthlyWinner = docs[0];
+          document.getElementById("monthlyInfo").innerHTML =
+            `Current #1 (${A.esc(month)}): <b style="color:var(--gold)">${A.esc(monthlyWinner.username)}</b> — ${(monthlyWinner.score || 0).toLocaleString()} pts`;
+        } else {
+          document.getElementById("monthlyInfo").textContent = "No scores this month yet.";
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    document.getElementById("awardMonthly").addEventListener("click", async () => {
+      if (!monthlyWinner) return;
+      const s = document.getElementById("awardStatus");
+      try {
+        await RF.awardBadge(monthlyWinner.uid, "monthly_legend");
+        await RF.db.collection("admin").doc("config").set({
+          monthlyWinnerId: monthlyWinner.uid,
+          monthlyWinnerName: monthlyWinner.username,
+          lastResetDate: RF.FieldValue.serverTimestamp(),
+        }, { merge: true });
+        s.textContent = "✓ Awarded to " + monthlyWinner.username;
+      } catch (e) {
+        s.style.color = "#ff6a6a";
+        s.textContent = "Failed: " + (e.code || e.message);
+      }
+    });
+
+    document.getElementById("awardOverride").addEventListener("click", async () => {
+      const uname = document.getElementById("overrideUser").value.trim();
+      const s = document.getElementById("overrideStatus");
+      if (!uname) return;
+      try {
+        const q = await RF.db.collection("users").where("username", "==", uname).limit(1).get();
+        if (q.empty) { s.style.color = "#ff6a6a"; s.textContent = "No such user"; return; }
+        await RF.awardBadge(q.docs[0].id, "monthly_legend");
+        s.style.color = "#5ad15a";
+        s.textContent = "✓ Awarded to " + uname;
+      } catch (e) {
+        s.style.color = "#ff6a6a";
+        s.textContent = "Failed: " + (e.code || e.message);
+      }
+    });
+
+    function liveFeed() {
+      RF.db.collection("scores").orderBy("timestamp", "desc").limit(20).onSnapshot((snap) => {
+        const feed = document.getElementById("feed");
+        if (snap.empty) { feed.innerHTML = '<div class="muted">No activity yet.</div>'; return; }
+        feed.innerHTML = snap.docs.map((d) => {
+          const x = d.data();
+          return `<div class="feed-item"><b>${A.esc(x.username)}</b> scored <b>${(x.score || 0).toLocaleString()}</b> — reached level ${x.levelReached || 0} — ${A.fmtAgo(x.timestamp)}</div>`;
+        }).join("");
+      }, (e) => {
+        document.getElementById("feed").innerHTML = `<div class="muted">Feed error: ${A.esc(e.code || e.message)}</div>`;
+      });
+    }
+  </script>
+</body>
+</html>

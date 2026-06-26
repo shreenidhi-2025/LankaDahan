@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Choose Username — Ram: Dharma's Last Stand</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../style.css" />
+  <style>
+    .u-card { max-width: 460px; text-align: center; padding: 40px 32px; }
+    .u-title { font-size: 26px; font-weight: 700; color: var(--gold); letter-spacing: 4px; }
+    .u-sub { margin: 12px 0 28px; font-size: 13px; font-style: italic; color: var(--text-light); }
+    .u-input {
+      width: 100%; padding: 14px 16px; font-size: 18px; font-family: "Cinzel", serif;
+      background: rgba(0,0,0,0.5); border: 2px solid var(--border); color: var(--gold);
+      border-radius: 4px; text-align: center; letter-spacing: 2px; outline: none;
+    }
+    .u-input:focus { border-color: var(--gold); box-shadow: 0 0 14px rgba(240,192,64,0.3); }
+    .u-status { min-height: 20px; margin: 12px 0 22px; font-size: 13px; letter-spacing: 1px; }
+    .ok { color: #5ad15a; }
+    .bad { color: #ff6a6a; }
+    .checking { color: var(--text-light); }
+    .u-note { margin-top: 22px; font-size: 11px; color: rgba(200,169,110,0.5); letter-spacing: 1px; }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+  <div class="screen">
+    <div class="panel u-card">
+      <div class="u-title">CHOOSE YOUR NAME</div>
+      <div class="u-sub">This is how Lanka will remember you, warrior.</div>
+
+      <input id="username" class="u-input" type="text" maxlength="20"
+             placeholder="username" autocomplete="off" spellcheck="false" />
+      <div id="status" class="u-status"></div>
+
+      <button id="submitBtn" disabled>Enter the Battle</button>
+      <div class="u-note">3–20 characters · letters, numbers, underscore · cannot be changed later</div>
+    </div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+  <script src="../firebase.js"></script>
+  <script>
+    const RF = window.RamFirebase;
+    const input = document.getElementById("username");
+    const statusEl = document.getElementById("status");
+    const submitBtn = document.getElementById("submitBtn");
+    const VALID = /^[A-Za-z0-9_]{3,20}$/;
+
+    let currentUser = null;
+    let available = false;
+    let debounceTimer = null;
+
+    RF.auth.onAuthStateChanged((user) => {
+      if (!user) {
+        window.location.href = "login.html";
+        return;
+      }
+      currentUser = user;
+    });
+
+    function setStatus(text, cls) {
+      statusEl.textContent = text;
+      statusEl.className = "u-status " + (cls || "");
+    }
+
+    input.addEventListener("input", () => {
+      available = false;
+      submitBtn.disabled = true;
+      const val = input.value.trim();
+      clearTimeout(debounceTimer);
+
+      if (!val) { setStatus(""); return; }
+      if (!VALID.test(val)) {
+        setStatus("✗ 3–20 chars, letters/numbers/underscore only", "bad");
+        return;
+      }
+      setStatus("…checking", "checking");
+      debounceTimer = setTimeout(async () => {
+        try {
+          const free = await RF.checkUsername(val);
+          if (input.value.trim() !== val) return; // changed since
+          if (free) {
+            setStatus("✓ Available", "ok");
+            available = true;
+            submitBtn.disabled = false;
+          } else {
+            setStatus("✗ Taken", "bad");
+          }
+        } catch (e) {
+          setStatus("Error checking name", "bad");
+        }
+      }, 300);
+    });
+
+    submitBtn.addEventListener("click", async () => {
+      const val = input.value.trim();
+      if (!available || !VALID.test(val) || !currentUser) return;
+      submitBtn.disabled = true;
+      setStatus("Creating profile…", "checking");
+      try {
+        // Re-check to avoid a race on uniqueness
+        const free = await RF.checkUsername(val);
+        if (!free) { setStatus("✗ Just taken — try another", "bad"); return; }
+
+        const existing = await RF.getUserProfile(currentUser.uid);
+        if (existing) {
+          // Don't reset stats — only set the username.
+          await RF.db.collection("users").doc(currentUser.uid).update({ username: val });
+        } else {
+          await RF.createUserProfile(currentUser.uid, {
+            displayName: currentUser.displayName || "",
+            email: currentUser.email || "",
+            photoURL: currentUser.photoURL || "",
+            username: val,
+          });
+        }
+        window.location.href = "../index.html";
+      } catch (e) {
+        console.error(e);
+        setStatus("Could not save: " + (e.code || e.message), "bad");
+        submitBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
